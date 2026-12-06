@@ -16,7 +16,8 @@ BEGIN
   WriteLn();
 	WriteLn('file.DSF is a DAAD', ' ', version_hi, '.', version_lo, ' source file.');
   WriteLn();
-	WriteLn('<target> is the target machine, one of this list: ZX, CPC, C64, CP4, CPM, MSX, MSX2, ZX81, PCW, PC, AMIGA, ST or HTML. The target machine will be added as if there were a ''#define <target> '' in the code, so you can make the code depend on target platform. Just to clarify, CP4 stands for Commodore Plus/4');
+WriteLn('<target> is the target machine, one of this list: BBC, ZX, CPC, C64, CP4, CPM, MSX, MSX2, ZX81, PCW, PC, AMIGA, ST or HTML. The target machine will be added as if there were a ''#define <target> '' in the code, so you can make the code depend on target platform. Just to clarify, CP4 stands for Commodore Plus/4');
+WriteLn('BBC targets the BBC Master 128: 40 columns, 32 rows, BIT8. Default is V2+; use -v3 for V3. Defines BBC_V2PLUS or BBC_V3.');
   WriteLn();
 	WriteLn('[subtarget] is an parameter only required when the target is ZX, ZX81, MSX2 or PC. Will define the internal variable COLS, which can later be used in DAAD processes.');
   Writeln('For MSX2 values are a compound value of video mode (from mode 5 to 12, except 9 and 11) and the with of the charset im pixels, which can be 6 or 8. Example: 5_8, 10_8, 12_6, 7_6, etc.');
@@ -115,6 +116,7 @@ BEGIN
  IF Target = 'C64' THEN Result := 40 ELSE
  IF Target = 'CP4' THEN Result := 40 ELSE
  IF Target = 'CPC' THEN Result := 40 ELSE
+ IF Target = 'BBC' THEN Result := 40 ELSE
  IF Target = 'CPM' THEN Result := 80 ELSE
  IF Target = 'HTML' THEN Result := 53 ELSE
  IF Target = 'MSX' THEN Result := 42 ELSE
@@ -128,6 +130,7 @@ BEGIN
 
 FUNCTION GetRowsByTarget(Target:String):Byte;
 BEGIN
+  IF Target = 'BBC' THEN Result := 32 ELSE
   IF Target = 'PCW' THEN Result := 32 ELSE
   IF Target = 'MSX2' THEN Result := 26 ELSE
   IF Target = 'ZX81' THEN Result := 24 ELSE
@@ -231,6 +234,12 @@ BEGIN
   // Create some useful built-in symbols
   // The target
   AddSymbol(SymbolList, Target, 1);
+  if Target='BBC' THEN
+  BEGIN
+    ApplyBBCChanges;
+    if V3CODE THEN AddSymbol(SymbolList, 'BBC_V3', 1)
+              ELSE AddSymbol(SymbolList, 'BBC_V2PLUS', 1);
+  END;
   if (SubTarget<>'') THEN 
   BEGIN
    AddSymbol(SymbolList, 'MODE_'+Subtarget, 1);
@@ -238,7 +247,7 @@ BEGIN
   END; 
   machine :=AnsiUpperCase(Target);
   // The target superset BIT8 or BIT16
-  if (machine='ZX') OR (machine='CPC') OR (machine='PCW') OR (machine='MSX') OR (machine='C64') OR (machine='CP4') OR (machine='MSX2') OR (machine='ZX81') OR (machine='CPM') THEN AddSymbol(SymbolList, 'BIT8', 1);
+   if (machine='BBC') OR (machine='ZX') OR (machine='CPC') OR (machine='PCW') OR (machine='MSX') OR (machine='C64') OR (machine='CP4') OR (machine='MSX2') OR (machine='ZX81') OR (machine='CPM') THEN AddSymbol(SymbolList, 'BIT8', 1);
   if (machine='PC') OR (machine='AMIGA') OR (machine='ST') THEN AddSymbol(SymbolList, 'BIT16', 1);
   // Please notice HTML target adds neither BIT8 nor BIT16 symbols.
   // add COLS Symbol

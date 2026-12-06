@@ -1,0 +1,37 @@
+; BBC Master compiler smoke test. Build for BBC, optionally with -v3.
+; The loader still supplies the font/graphics resources; this is only a DDB.
+/CTL
+_
+/VOC
+TEST 20 verb
+THING 20 noun
+/STX
+/0 ""
+/MTX
+/0 ""
+/OTX
+/0 "A test object."
+/LTX
+/0 "BBC compiler test."
+/CON
+/0
+/OBJ
+/0 NOT_CREATED 1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ THING _
+/PRO 0
+> _ _ WINDOW 0
+      WINSIZE ROWS COLS
+      PAPER 0
+      INK 1
+      CLS
+      MES "BBC Master: 40 columns, 32 rows.#n"
+      LET 200 COLS
+      LET 201 ROWS
+#ifdef "BBC_V3"
+      XMESSAGE "This message uses the BBC native V3 XMessages stream."
+#else
+      MES "This is the BBC V2+ database build.#n"
+#endif
+      BEEP 5 120
+      PAUSE 250
+      EXIT 0
+/END

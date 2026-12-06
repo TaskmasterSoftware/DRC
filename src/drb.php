@@ -447,6 +447,30 @@ function getXMessageFileSizeByTarget($target, $subtarget, $adventure)
 
 function generateXMessages($adventure, $target, $subtarget, $outputFileName)
 {
+    if ($target=='BBC')
+    {
+        // One resident, headerless stream using the DDB's token dictionary.
+        $outputFileName = replace_extension($outputFileName, 'XM');
+        $size = 0;
+        foreach ($adventure->xmessages as $message) $size += strlen($message->Text) + 1;
+        if ($size>65535) Error('BBC XMessages exceed the 65535-byte asset limit');
+        $fileHandler = fopen($outputFileName, 'wb');
+        if (!$fileHandler) Error("Cannot create BBC XMessages file '$outputFileName'");
+        $offset = 0;
+        foreach ($adventure->xmessages as $i=>$message)
+        {
+            $GLOBALS['xMessageOffsets'][$i] = $offset;
+            $encoded = $message->Text . "\n";
+            for ($j=0;$j<strlen($encoded);$j++) $encoded[$j] = chr(ord($encoded[$j]) ^ OFUSCATE_VALUE);
+            if (fwrite($fileHandler, $encoded)!==strlen($encoded))
+                Error("Cannot write BBC XMessages file '$outputFileName'");
+            $offset += strlen($encoded);
+        }
+        fclose($fileHandler);
+        $GLOBALS['maxFileSizeForXMessages'] = 64;
+        $GLOBALS['xMessageSize'] = $size;
+        return;
+    }
     $currentOffset = 0;
     $currentFile = 0;
     $maxFileSize = getXMessageFileSizeByTarget($target, $subtarget, $adventure);
@@ -896,7 +920,7 @@ function generateProcesses($adventure, &$currentAddress, $outputFileHandler, $is
                     }
 
                     // Out of range values of frequency, get BEEP replaced with PAUSE
-                    if (($condact->Param2<48) || ($condact->Param2>238)) 
+                    if (($target!='BBC') && (($condact->Param2<48) || ($condact->Param2>238)))
                     {
                         $condact->Opcode = PAUSE_OPCODE;
                         $condact->Condact = 'PAUSE';
@@ -1009,7 +1033,7 @@ function generateProcesses($adventure, &$currentAddress, $outputFileHandler, $is
                         $condact->Param2 = 6; // Maluva function 6.
                         $condact->Condact = 'EXTERN'; // XSPLITSCR X  ==> EXTERN X 6
                     }
-                    if (($target!='CPC')  && ($target!='C64')) Error('XSPLITSCR is not supported by target [ '.$target.' ]');
+                    if (($target!='BBC') && ($target!='CPC') && ($target!='C64')) Error('XSPLITSCR is not supported by target [ '.$target.' ]');
                 }
                 else if ($condact->Opcode == XPICTURE_OPCODE)
                 {
@@ -1232,7 +1256,7 @@ function generateProcesses($adventure, &$currentAddress, $outputFileHandler, $is
 
 function isValidTarget($target)
 {
-    return ($target == 'ZX81') || ($target == 'CPM') || ($target == 'HTML') || ($target == 'ZX') || ($target == 'CPC') ||  ($target == 'C64') ||  ($target == 'PCW') ||  ($target == 'MSX') ||  ($target == 'AMIGA') ||  ($target == 'PC') ||  ($target == 'ST') || ($target == 'MSX2') || ($target=='CP4');
+    return ($target == 'BBC') || ($target == 'ZX81') || ($target == 'CPM') || ($target == 'HTML') || ($target == 'ZX') || ($target == 'CPC') ||  ($target == 'C64') ||  ($target == 'PCW') ||  ($target == 'MSX') ||  ($target == 'AMIGA') ||  ($target == 'PC') ||  ($target == 'ST') || ($target == 'MSX2') || ($target=='CP4');
 }
 
 function isValidSubtarget($target, $subtarget)
@@ -1264,6 +1288,9 @@ function getSubMachineIDByTarget($target, $subtarget)
 
 function getMachineIDByTarget($target, $subtarget)
 {
+  // Compatibility encoding required by the existing BBC interpreters.
+  // BBC is a distinct compiler target, not an official new machine ID.
+  if ($target=='BBC')   return 0x01;
   if ($target=='PC')    return 0x00; 
   if ($target=='ZX')    return 0x01; 
   if ($target=='C64')   return 0x02; 
@@ -1286,6 +1313,7 @@ function getBaseAddressByTarget($target, $subtarget='')
     if (isset($adventure->forcedBaseAddress)) return $adventure->forcedBaseAddress;
     switch($target)
     {
+        case 'BBC': return 0x8400;break;
         case 'ZX': return 0x8400;break;
         case 'MSX': return 0x0100;break;
         case 'CPC': return 0x2880;break;
@@ -1319,7 +1347,7 @@ function Syntax()
 {
     
     echo("SYNTAX: php drb <target> [subtarget] <language> <inputfile> [outputfile] [options]\n\n");
-    echo("+ <target>: target machine, should be 'ZX', 'CPC', 'C64', 'CP4', 'MSX', 'MSX2', 'ZX81', 'PCW', 'PC', 'CPM', 'ST', 'AMIGA' or 'HTML'. Just to clarify, CP4 stands for Commodore Plus/4\n");
+    echo("+ <target>: target machine, should be 'BBC', 'ZX', 'CPC', 'C64', 'CP4', 'MSX', 'MSX2', 'ZX81', 'PCW', 'PC', 'CPM', 'ST', 'AMIGA' or 'HTML'. Just to clarify, CP4 stands for Commodore Plus/4\n");
     echo("+ [subtarget]: some targets need to specify a subtarget.\n\tFor MSX2 target: 5_6, 5_8, 6_6, 6_8, 7_6, 7_8, 8_6, 8_8, 10_6, 10_8, 12_6 ad 12_8 (being video mode and character width in pixels).\n\tFor PC target: VGA256, VGA, EGA, CGA and TEXT.\n\tFor ZX target: 48K, 128K, PLUS3, NEXT, UNO and ESXDOS.\n\tFor ZX81 target: 16K or SD81B\n");
     echo("+ <language>: game language, should be 'EN', 'ES', 'DE', 'FR' or 'PT' (English, Spanish, German, French or Portuguese).\n");
     echo("+ <inputfile>: a json file generated by DRF.\n");
@@ -1529,6 +1557,7 @@ define('DEFAULT_NOTE_DURATION',200);
 
 function getBaseLength($target, $subtarget)
 {
+    if ($target=='BBC') return 100; // Whole note at 120 bpm = 2 s = 100 ticks.
    switch ($target)
     {
         case 'ZX81': $baseLength = 195; break;
@@ -1569,6 +1598,8 @@ function getBaseLength($target, $subtarget)
 
 function getDurationAdjustment($target, $subtarget)
 {
+    // Native BBC BEEP/PAUSE already use DAAD 1/50-second ticks.
+    if ($target=='BBC') return 1;
     return getBaseLength($target, $subtarget) / DEFAULT_NOTE_DURATION; 
 }
 
@@ -1576,6 +1607,7 @@ function getPitchAdjustment($target, $subtarget)
 {
     switch ($target)
     {
+        case 'BBC': return 24; break; // XPLAY O4 C -> native pitch 120.
         case 'C64': return -12; break;
         case 'CP4': return 0; break;
         case 'ZX': return -24; break;
@@ -1767,6 +1799,29 @@ if ($outputFileName=='') $outputFileName = replace_extension($inputFileName, 'DD
 if ($outputFileName==$inputFileName) Error('Input and output file name cannot be the same');
 
 if (($adventure->forcedPadding) && ($adventure->forcedNoPadding)) Error("You can't force padding and no padding at the same time");
+if ($target=='BBC')
+{
+    if (isset($adventure->forcedBaseAddress) && ($adventure->forcedBaseAddress!=0x8400))
+        Error('BBC requires the existing interpreter pointer origin 0x8400');
+    if ($adventure->forcedPadding || $adventure->forcedNoPadding || $adventure->dumpToXMB)
+        Error('BBC requires an unpadded resident DDB; -p, -np and -x are not supported');
+    if (strtolower($outputFileName)==strtolower(replace_extension($outputFileName, 'XM')))
+        Error('BBC DDB output must not use the reserved .XM extension');
+    $bbcV3 = !empty($adventure->settings[0]->v3code);
+    if (!$bbcV3 && sizeof($adventure->xmessages))
+        Error('BBC XMES/XMESSAGE require a database compiled with -v3');
+    foreach ($adventure->processes as $process)
+        foreach ($process->entries as $entry)
+            foreach ($entry->condacts as $condact)
+            {
+                if ($condact->Opcode==XUNDONE_OPCODE)
+                    Error('BBC does not implement the Maluva XUNDONE protocol; use NOTDONE');
+                if (!$bbcV3 && in_array($condact->Opcode, array(XMES_OPCODE, XSPLITSCR_OPCODE, INDIR_OPCODE)))
+                    Error('BBC XMES, XSPLITSCR and INDIR require -v3');
+                if (!$bbcV3 && !empty($condact->Indirection2))
+                    Error('BBC second-operand indirection requires -v3');
+            }
+}
 
 if ($adventure->verbose) echo ("Verbose mode on\n");
 
@@ -1913,7 +1968,7 @@ for ($j=0;$j<sizeof($compressionData->tokens);$j++)
 
 
 // Dump XMessagess if avaliable
-if (sizeof($adventure->xmessages))
+if (($target!='BBC') && sizeof($adventure->xmessages))
 {
     if ((!CheckMaluva($adventure)) && !MaluvaEmbedded($adventure, $target, $subtarget)) Error('XMESSAGE condact requires Maluva Extension');
     generateXmessages($adventure, $target, $subtarget, $outputFileName);
@@ -1986,6 +2041,9 @@ $previousAddress = $currentAddress;
 if ($hasTokens) $compressedTextOffset = $currentAddress; else $compressedTextOffset = 0; // If no compression, the header should have 0x0000 in the compression pointer
 if ($adventure->verbose) echo "Tokens            [" . prettyFormat($compressedTextOffset) . "]\n";
 generateTokens($adventure , $currentAddress, $outputFileHandler, $hasTokens, $compressionData, $textSavings);
+// Token optimisation updates the texts: use the actual DDB dictionary.
+if (($target=='BBC') && sizeof($adventure->xmessages))
+    generateXmessages($adventure, $target, $subtarget, $outputFileName);
 addPaddingIfRequired($target, $outputFileHandler, $currentAddress);
 $TokenSize = $currentAddress - $previousAddress;
 $previousAddress = $currentAddress;
@@ -2073,6 +2131,8 @@ if ($adventure->verbose) summary($adventure);
 if ($adventure->verbose) echo "$outputFileName for $target created.\n";
 
 if ($currentAddress>0xFFFF) Error("DDB file goes " . ($currentAddress - 0xFFFF) . " bytes over the 65535 memory address boundary.\n");
+if (($target=='BBC') && (($currentAddress-$baseAddress+$xMessageSize)>65535))
+    Error('BBC DDB and XMessages exceed the combined 65535-byte resident asset limit');
 
 
 $ddbSize = $fileSize - $baseAddress;
