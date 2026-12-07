@@ -1,6 +1,7 @@
 # BBC Master 128 database compilation
 
-This fork adds the **BBC** compiler target. It generates databases for the
+This fork adds the **BBC** compiler target with the required **MASTER**
+subtarget. It generates databases for the
 existing BBC Master V2+ and V3 interpreters. This stage does not convert
 graphics/fonts, build DFS images, or supply DAAD Ready `.BAT` integration.
 It does not modify the interpreter.
@@ -29,25 +30,32 @@ code; these are not bytes in the output files.
 **V2+** (DDB version 2, including the BBC SETAT extension):
 
 ```bat
-src\drf.exe BBC examples\BBC_MINIMAL.DSF BBCMIN.json
-php src\drb.php BBC EN BBCMIN.json BBCMIN.DDB
+src\drf.exe BBC MASTER examples\BBC_MINIMAL.DSF BBCMIN.json
+php src\drb.php BBC MASTER EN BBCMIN.json BBCMIN.DDB
 ```
 
 **V3**:
 
 ```bat
-src\drf.exe BBC examples\BBC_MINIMAL.DSF BBCMIN.json -v3
-php src\drb.php BBC EN BBCMIN.json BBCMIN.DDB
+src\drf.exe BBC MASTER examples\BBC_MINIMAL.DSF BBCMIN.json -v3
+php src\drb.php BBC MASTER EN BBCMIN.json BBCMIN.DDB
 ```
 
 On Linux/macOS, replace `src\drf.exe` with `./src/drf` and backslashes
 with forward slashes. `EN` and `ES` select the corresponding English/Spanish
 database encoding; use the matching interpreter language.
 
-Always recompile the DSF with target `BBC`; do not reuse JSON previously
+Always recompile the DSF with target/subtarget `BBC MASTER`; do not reuse JSON previously
 compiled for CPC or ZX. Only the frontend takes `-v3`: the backend reads the
 version from the generated JSON. Do not use `-7` if you want the original
 accented characters preserved.
+
+`BBC` names the machine family; `MASTER` selects the currently supported
+BBC Master 128. Both tools require the subtarget, case-insensitively.
+The former commands without `MASTER` must be updated. Other BBC subtargets
+are rejected, rather than silently compiling for Master.
+BBC B+ 128K support is reserved for later work and may require different
+interpreter binaries. No B+ runtime, loader or binary format is added here.
 
 Check both commands' exit status. A nonzero status is a failed build;
 do not use files left by a failed build.
@@ -57,6 +65,8 @@ do not use files left by a failed build.
 | Symbol | Value |
 |---|---|
 | `BBC` | 1 |
+| `MASTER` | 1 |
+| `MODE_MASTER` | 1, following DRF's standard subtarget convention |
 | `BIT8` | 1 |
 | `COLS` | 40 |
 | `ROWS` | 32 |
@@ -75,6 +85,8 @@ The compiler target is BBC, but the generated DDB deliberately retains
 machine ID 1 and little-endian pointers based at `0x8400`, because these
 are the encodings understood by the current BBC interpreters.
 This is not a newly allocated official DAAD machine ID.
+Selecting `MASTER` does not change these existing header bytes or the
+generated DDB layout.
 
 Do not change that pointer origin using `-b`; `-b=0x8400` is accepted.
 The current address representation limits the DDB to **31,743 bytes**,

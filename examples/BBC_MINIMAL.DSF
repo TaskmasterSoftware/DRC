@@ -1,4 +1,4 @@
-; BBC Master compiler smoke test. Build for BBC, optionally with -v3.
+; BBC Master compiler smoke test. Build for BBC MASTER, optionally with -v3.
 ; The loader still supplies the font/graphics resources; this is only a DDB.
 /CTL
 _

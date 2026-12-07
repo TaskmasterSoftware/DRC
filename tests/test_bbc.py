@@ -74,10 +74,12 @@ class BBCCompilerTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name)
 
-    def front(self, body, *, v3=False, target="BBC", options=(), ok=True):
+    def front(self, body, *, v3=False, target="BBC", subtarget="MASTER", options=(), ok=True):
         source = self.path / "test.DSF"
         source.write_text(SOURCE + "/PRO 0\n" + body + "\n/END\n", encoding="ascii")
         cmd = [str(self.binary), target]
+        if target.upper() == "BBC" and subtarget is not None:
+            cmd += [subtarget]
         if target == "ZX":
             cmd += ["128K"]
         cmd += [str(source), str(self.path / "test.json")]
@@ -90,10 +92,12 @@ class BBCCompilerTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         return result.stdout + result.stderr
 
-    def back(self, adventure=None, *, target="BBC", options=(), ok=True, language="EN"):
+    def back(self, adventure=None, *, target="BBC", subtarget="MASTER", options=(), ok=True, language="EN"):
         if adventure is not None:
             (self.path / "test.json").write_text(json.dumps(adventure, ensure_ascii=True), encoding="ascii")
         cmd = ["php", "-d", "error_reporting=24575", str(ROOT / "src/drb.php"), target]
+        if target.upper() == "BBC" and subtarget is not None:
+            cmd += [subtarget]
         if target == "ZX":
             cmd += ["128K"]
         cmd += [language, str(self.path / "test.json"), str(self.path / "GAME.DDB"), *options]
@@ -115,6 +119,12 @@ LET 201 ROWS
 #ifdef "BIT8"
 LET 202 8
 #endif
+#ifdef "MASTER"
+LET 203 1
+#endif
+#ifdef "MODE_MASTER"
+LET 204 1
+#endif
 #ifdef "BBC_V2PLUS"
 SETAT 0 1
 #endif
@@ -122,8 +132,25 @@ DONE''')
         data = self.back()
         self.assertEqual(data[:3], bytes([2, 0x10, 95]))
         self.assertEqual(word(data, 32) - BASE, len(data))
-        self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 8, 124, 0, 1, 22])
+        self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 8, 51, 203, 1, 51, 204, 1, 124, 0, 1, 22])
         self.assertFalse((self.path / "GAME.XM").exists())
+
+    def test_master_subtarget_is_required(self):
+        self.assertIn("MASTER", self.front("> _ _ DONE", subtarget=None, ok=False))
+        original = self.front("> _ _ DONE")
+        self.assertIn("MASTER", self.back(original, subtarget=None, ok=False))
+
+    def test_unimplemented_bbc_subtargets_are_rejected(self):
+        original = self.front("> _ _ DONE")
+        for subtarget in ("BPLUS", "B+", "128K"):
+            with self.subTest(subtarget=subtarget):
+                self.assertIn("subtarget", self.front("> _ _ DONE", subtarget=subtarget, ok=False))
+                self.assertIn("subtarget", self.back(copy.deepcopy(original), subtarget=subtarget, ok=False))
+
+    def test_master_subtarget_is_case_insensitive(self):
+        self.front("> _ _ DONE", target="bbc", subtarget="Master")
+        data = self.back(target="bbc", subtarget="master")
+        self.assertEqual(data[:3], bytes([2, 0x10, 95]))
 
     def test_spanish_header(self):
         self.front("> _ _ DONE")
@@ -251,7 +278,7 @@ DONE''', v3=True)
         for lang in ("EN", "ES"):
             for v3 in (False, True):
                 with self.subTest(language=lang, v3=v3):
-                    cmd = [str(self.binary), "BBC", str(ROOT / f"BLANK_{lang}.DSF"),
+                    cmd = [str(self.binary), "BBC", "MASTER", str(ROOT / f"BLANK_{lang}.DSF"),
                            str(self.path / "test.json")]
                     if v3:
                         cmd.append("-v3")
