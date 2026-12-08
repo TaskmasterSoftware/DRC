@@ -130,7 +130,7 @@ SETAT 0 1
 #endif
 DONE''')
         data = self.back()
-        self.assertEqual(data[:3], bytes([2, 0x10, 95]))
+        self.assertEqual(data[:3], bytes([2, 0x90, 1]))
         self.assertEqual(word(data, 32) - BASE, len(data))
         self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 8, 51, 203, 1, 51, 204, 1, 124, 0, 1, 22])
         self.assertFalse((self.path / "GAME.XM").exists())
@@ -150,11 +150,13 @@ DONE''')
     def test_master_subtarget_is_case_insensitive(self):
         self.front("> _ _ DONE", target="bbc", subtarget="Master")
         data = self.back(target="bbc", subtarget="master")
-        self.assertEqual(data[:3], bytes([2, 0x10, 95]))
+        self.assertEqual(data[:3], bytes([2, 0x90, 1]))
 
     def test_spanish_header(self):
         self.front("> _ _ DONE")
-        self.assertEqual(self.back(language="ES")[1], 0x11)
+        data = self.back(language="ES")
+        self.assertEqual(data[1], 0x91)
+        self.assertEqual(data[2], 1)
 
     def test_v3_symbols_indir_and_setat(self):
         self.front('''> _ _
@@ -286,6 +288,8 @@ DONE''', v3=True)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     data = self.back(language=lang)
                     self.assertEqual(data[0], 3 if v3 else 2)
+                    self.assertEqual(data[1], 0x90 | int(lang == "ES"))
+                    self.assertEqual(data[2], 1)
 
     def test_other_targets_still_compile(self):
         for target in ("CPC", "ZX"):

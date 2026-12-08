@@ -81,12 +81,19 @@ silently alter game windows.
 
 ## Binary compatibility
 
-The compiler target is BBC, but the generated DDB deliberately retains
-machine ID 1 and little-endian pointers based at `0x8400`, because these
-are the encodings understood by the current BBC interpreters.
-This is not a newly allocated official DAAD machine ID.
-Selecting `MASTER` does not change these existing header bytes or the
-generated DDB layout.
+BBC uses project-allocated machine ID 9 and submachine ID 1 for Master 128.
+English DDBs therefore begin with `02 90 01` for V2+, while Spanish DDBs use
+`02 91 01`; V3 changes the first byte to `03`. This ID is reserved for this
+project unless DAAD maintainers confirm that it is already assigned.
+
+The DDB retains little-endian absolute pointers based at `0x8400`, matching
+the current Master interpreter's address conversion. Existing Spectrum ID 1
+DDBs remain accepted by the interpreter for compatibility with test databases,
+but the BBC compiler no longer emits them.
+
+Submachine ID 1 is Master 128. Keep ID 2 available for a possible future BBC
+B+ profile; do not treat it as implemented until it has a separate runtime and
+compatibility checks.
 
 Do not change that pointer origin using `-b`; `-b=0x8400` is accepted.
 The current address representation limits the DDB to **31,743 bytes**,

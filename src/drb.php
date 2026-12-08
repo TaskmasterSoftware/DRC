@@ -1273,6 +1273,7 @@ echo "Debug: Checking subtarget $subtarget for target $target\n";
 
 function getSubMachineIDByTarget($target, $subtarget)
 {
+    if ($target=='BBC' && $subtarget=='MASTER') return 1;
     if ($target=='MSX2')
     {
         $subtarget_parts = explode('_',$subtarget);
@@ -1289,9 +1290,8 @@ function getSubMachineIDByTarget($target, $subtarget)
 
 function getMachineIDByTarget($target, $subtarget)
 {
-  // Compatibility encoding required by the existing BBC interpreters.
-  // BBC is a distinct compiler target, not an official new machine ID.
-  if ($target=='BBC')   return 0x01;
+  // Project allocation: 9 identifies BBC; submachine 1 is Master 128.
+  if ($target=='BBC')   return 0x09;
   if ($target=='PC')    return 0x00; 
   if ($target=='ZX')    return 0x01; 
   if ($target=='C64')   return 0x02; 
