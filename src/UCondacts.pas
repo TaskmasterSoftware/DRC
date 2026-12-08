@@ -183,6 +183,8 @@ FUNCTION SemanticCheck(Opcode: Longint; ParamNum: Byte; ParamValue: Byte;ParamAs
 
 {* Changes the tables for DAAD v3 *}
 PROCEDURE ApplyV3Changes;
+{* BBC V2+ also implements SETAT, without enabling other V3 features. *}
+PROCEDURE ApplyBBCChanges;
 
 IMPLEMENTATION	
 
@@ -273,7 +275,7 @@ BEGIN
  END; //case
 END;
 
-PROCEDURE ApplyV3Changes;
+PROCEDURE ApplyBBCChanges;
 BEGIN
     Condacts[124].Numparams := 2;
 	Condacts[124].Condact := 'SETAT';
@@ -281,7 +283,11 @@ BEGIN
 	Condacts[124].Type2 := value;
 	Condacts[124].Type3 := none;
 	Condacts[124].CanBeJump := false;
+END;
 
+PROCEDURE ApplyV3Changes;
+BEGIN
+ApplyBBCChanges;
 	Condacts[122].Numparams := 1;
 	Condacts[122].Condact := 'INDIR';
 	Condacts[122].Type1 := value;

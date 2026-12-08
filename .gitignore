@@ -1,3 +1,5 @@
 src/*.ppu
 src/*.o
 src/*.exe
+src/drf
+tests/__pycache__/

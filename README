@@ -1,5 +1,8 @@
 DAAD Reborn Compiler (DRC) is a replacement of DAAD compiler (DC), running in modern OS (Windows, Linux MacOS).
 
+This fork adds BBC Master 128 database compilation. See docs/BBC.md for
+local build instructions, V2+/V3 commands, compatibility and regression tests.
+
 It also included a modern replacement of MCRF for Amstrad CPC, and DAADMAKER, a tool to build DAAD tapes and disks for ZX Spectrum.
 
 Please find usage and build instructions, download links in the DRC Wiki: https://github.com/daad-adventure-writer/DRC/wiki

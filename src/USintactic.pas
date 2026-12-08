@@ -577,6 +577,12 @@ BEGIN
 		    
 			IF Opcode >= 0 THEN
 			BEGIN
+                IF (Target='BBC') AND (NOT V3CODE) AND
+                   (((Opcode IN [XMES_OPCODE, XMESSAGE_OPCODE]) AND (NOT ForceNormalMessages)) OR
+                    (Opcode = XSPLITSCR_OPCODE)) THEN
+                    SyntaxError(CurrentText+' requires -v3 for BBC; V2+ has no Maluva compatibility layer');
+                IF (Target='BBC') AND (Opcode = XUNDONE_OPCODE) THEN
+                    SyntaxError('XUNDONE is not supported by BBC; use native NOTDONE');
 				// Check what to do with fake condacts
 				IF (Opcode>=NUM_CONDACTS) AND (Opcode <256) THEN  
 				BEGIN
