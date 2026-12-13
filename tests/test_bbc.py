@@ -155,6 +155,22 @@ DONE''')
         data = self.back(target="bbc", subtarget="master")
         self.assertEqual(data[:3], bytes([2, 0x90, 1]))
 
+    def test_long_visual_metadata_comments_do_not_overflow_lexer(self):
+        source = self.path / "test.DSF"
+        source.write_text(
+            SOURCE + "/PRO 0\n> _ _ DONE\n/END\n"
+            + "; @DAAD-VISUAL-ROOMS " + ("r" * 10300) + "\n"
+            + "; @DAAD-VISUAL-CONNECTORS " + ("c" * 16350) + "\n",
+            encoding="ascii",
+        )
+        result = subprocess.run(
+            [str(self.binary), "BBC", "MASTER", str(source),
+             str(self.path / "test.json"), "-v3"],
+            cwd=self.path, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.path / "test.json").exists())
+
     def test_bplus_subtarget_symbols_geometry_and_v2_header(self):
         self.front('''> _ _
 LET 200 COLS

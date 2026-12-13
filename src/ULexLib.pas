@@ -180,6 +180,17 @@ var
 bufptr : Integer;
 buf    : array [1..max_chars] of Char;
 
+function is_comment_only_line ( const source_line : AnsiString ) : Boolean;
+var i : Integer;
+  begin
+    i := 1;
+    while (i<=length(source_line)) and
+          ((source_line[i]=' ') or (source_line[i]=#9)) do
+      inc(i);
+    is_comment_only_line := (i<=length(source_line)) and
+                            (source_line[i]=';');
+  end(*is_comment_only_line*);
+
 function get_char : Char;
   var i : Integer;
   tmpStr : String;
@@ -190,12 +201,21 @@ function get_char : Char;
         inc(yylineno); 
         yycolno := 1;
         buf[1] := nl;
-        for i := 1 to length(yyline) do
-        begin
-          tmpStr := copy(yyline,length(yyline)-i+1,1);
-          buf[i+1] := tmpStr[1];
-        end;
-        inc(bufptr, length(yyline)+1);
+        if is_comment_only_line(yyline) then
+          { Whole-line comments produce no tokens, so do not copy arbitrarily
+            long DAAD Builder metadata into the fixed lexer buffer. }
+          bufptr := 1
+        else
+          begin
+            if length(yyline)>=max_chars then
+              fatal('input line too long');
+            for i := 1 to length(yyline) do
+              begin
+                tmpStr := copy(yyline,length(yyline)-i+1,1);
+                buf[i+1] := tmpStr[1];
+              end;
+            inc(bufptr, length(yyline)+1);
+          end;
       end;
     if bufptr>0 then
       begin
