@@ -125,6 +125,9 @@ LET 203 1
 #ifdef "MODE_MASTER"
 LET 204 1
 #endif
+#ifdef "BBC_MASTER"
+LET 205 1
+#endif
 #ifdef "BBC_V2PLUS"
 SETAT 0 1
 #endif
@@ -132,7 +135,7 @@ DONE''')
         data = self.back()
         self.assertEqual(data[:3], bytes([2, 0x90, 1]))
         self.assertEqual(word(data, 32) - BASE, len(data))
-        self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 8, 51, 203, 1, 51, 204, 1, 124, 0, 1, 22])
+        self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 8, 51, 203, 1, 51, 204, 1, 51, 205, 1, 124, 0, 1, 22])
         self.assertFalse((self.path / "GAME.XM").exists())
 
     def test_master_subtarget_is_required(self):
@@ -142,7 +145,7 @@ DONE''')
 
     def test_unimplemented_bbc_subtargets_are_rejected(self):
         original = self.front("> _ _ DONE")
-        for subtarget in ("BPLUS", "B+", "128K"):
+        for subtarget in ("B+", "128K", "BPLUS128"):
             with self.subTest(subtarget=subtarget):
                 self.assertIn("subtarget", self.front("> _ _ DONE", subtarget=subtarget, ok=False))
                 self.assertIn("subtarget", self.back(copy.deepcopy(original), subtarget=subtarget, ok=False))
@@ -151,6 +154,32 @@ DONE''')
         self.front("> _ _ DONE", target="bbc", subtarget="Master")
         data = self.back(target="bbc", subtarget="master")
         self.assertEqual(data[:3], bytes([2, 0x90, 1]))
+
+    def test_bplus_subtarget_symbols_geometry_and_v2_header(self):
+        self.front('''> _ _
+LET 200 COLS
+LET 201 ROWS
+#ifdef "BPLUS"
+LET 202 1
+#endif
+#ifdef "MODE_BPLUS"
+LET 203 1
+#endif
+#ifdef "BBC_BPLUS"
+LET 204 1
+#endif
+#ifdef "BBC_V2PLUS"
+LET 205 1
+#endif
+DONE''', subtarget="BPLUS")
+        data = self.back(target="BBC", subtarget="BPLUS")
+        self.assertEqual(data[:3], bytes([2, 0x90, 2]))
+        self.code(data, [51, 200, 40, 51, 201, 32, 51, 202, 1, 51, 203, 1, 51, 204, 1, 51, 205, 1, 22])
+
+    def test_bplus_v3_spanish_header_and_case_insensitivity(self):
+        self.front("> _ _ DONE", v3=True, target="bbc", subtarget="bplus")
+        data = self.back(target="bbc", subtarget="bplus", language="ES")
+        self.assertEqual(data[:3], bytes([3, 0x91, 2]))
 
     def test_spanish_header(self):
         self.front("> _ _ DONE")

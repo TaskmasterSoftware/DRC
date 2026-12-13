@@ -1,10 +1,9 @@
-# BBC Master 128 database compilation
+# BBC Master 128 and B+ 128K database compilation
 
-This fork adds the **BBC** compiler target with the required **MASTER**
-subtarget. It generates databases for the
-existing BBC Master V2+ and V3 interpreters. This stage does not convert
-graphics/fonts, build DFS images, or supply DAAD Ready `.BAT` integration.
-It does not modify the interpreter.
+This fork adds the **BBC** target with **MASTER** and **BPLUS** subtargets. It
+generates databases for the BBC Master 128 and BBC B+ 128K V2+/V3 interpreters.
+This stage does not convert graphics/fonts, build DFS images, or supply DAAD
+Ready `.BAT` integration. It does not modify the interpreters.
 
 ## Build DRF locally
 
@@ -27,14 +26,28 @@ code; these are not bytes in the output files.
 
 ## Compile the supplied example
 
-**V2+** (DDB version 2, including the BBC SETAT extension):
+**V2+ BBC Master 128** (DDB version 2, including the BBC SETAT extension):
 
 ```bat
 src\drf.exe BBC MASTER examples\BBC_MINIMAL.DSF BBCMIN.json
 php src\drb.php BBC MASTER EN BBCMIN.json BBCMIN.DDB
 ```
 
-**V3**:
+**V2+ BBC B+ 128K**:
+
+```bat
+src\drf.exe BBC BPLUS examples\BBC_MINIMAL.DSF BBCMIN.json
+php src\drb.php BBC BPLUS EN BBCMIN.json BBCMIN.DDB
+```
+
+**V3 raster BBC B+ 128K**:
+
+```bat
+src\drf.exe BBC BPLUS examples\BBC_MINIMAL.DSF BBCMIN.json -v3
+php src\drb.php BBC BPLUS EN BBCMIN.json BBCMIN.DDB
+```
+
+For V3 Master 128, use `BBC MASTER` in both commands instead.
 
 ```bat
 src\drf.exe BBC MASTER examples\BBC_MINIMAL.DSF BBCMIN.json -v3
@@ -45,17 +58,16 @@ On Linux/macOS, replace `src\drf.exe` with `./src/drf` and backslashes
 with forward slashes. `EN` and `ES` select the corresponding English/Spanish
 database encoding; use the matching interpreter language.
 
-Always recompile the DSF with target/subtarget `BBC MASTER`; do not reuse JSON previously
-compiled for CPC or ZX. Only the frontend takes `-v3`: the backend reads the
-version from the generated JSON. Do not use `-7` if you want the original
-accented characters preserved.
+Use the same target and subtarget in both compiler steps. Do not reuse JSON
+previously compiled for CPC, ZX, or another BBC model. Only the frontend takes
+`-v3`: the backend reads the version from the generated JSON. Do not use `-7`
+if you want the original accented characters preserved.
 
-`BBC` names the machine family; `MASTER` selects the currently supported
-BBC Master 128. Both tools require the subtarget, case-insensitively.
-The former commands without `MASTER` must be updated. Other BBC subtargets
-are rejected, rather than silently compiling for Master.
-BBC B+ 128K support is reserved for later work and may require different
-interpreter binaries. No B+ runtime, loader or binary format is added here.
+`BBC` names the machine family. Both tools require a subtarget, case-insensitively:
+`MASTER` selects BBC Master 128, while `BPLUS` selects BBC B+ 128K. Both
+subtargets use 40 columns, 32 rows, and BIT8. The B+ runtime supports V2+,
+V3 text, and V3 raster; its V3 raster implementation supports MODE 1 pictures
+and rejects MODE 2 split pictures at runtime.
 
 Check both commands' exit status. A nonzero status is a failed build;
 do not use files left by a failed build.
@@ -65,8 +77,9 @@ do not use files left by a failed build.
 | Symbol | Value |
 |---|---|
 | `BBC` | 1 |
-| `MASTER` | 1 |
-| `MODE_MASTER` | 1, following DRF's standard subtarget convention |
+| `MASTER` or `BPLUS` | 1 for the selected subtarget |
+| `MODE_MASTER` or `MODE_BPLUS` | 1, following DRF's standard subtarget convention |
+| `BBC_MASTER` or `BBC_BPLUS` | 1 for the selected BBC model |
 | `BIT8` | 1 |
 | `COLS` | 40 |
 | `ROWS` | 32 |
@@ -81,19 +94,21 @@ silently alter game windows.
 
 ## Binary compatibility
 
-BBC uses project-allocated machine ID 9 and submachine ID 1 for Master 128.
-English DDBs therefore begin with `02 90 01` for V2+, while Spanish DDBs use
-`02 91 01`; V3 changes the first byte to `03`. This ID is reserved for this
-project unless DAAD maintainers confirm that it is already assigned.
+BBC uses project-allocated machine ID 9. Master 128 uses submachine ID 1 and
+B+ 128K uses submachine ID 2. English Master DDBs therefore begin with
+`02 90 01` for V2+, while Spanish DDBs use `02 91 01`. B+ DDBs begin with
+`02 90 02` or `02 91 02`. V3 changes the first byte to `03`. This ID is
+reserved for this project unless DAAD maintainers confirm that it is already
+assigned.
 
 The DDB retains little-endian absolute pointers based at `0x8400`, matching
 the current Master interpreter's address conversion. Existing Spectrum ID 1
 DDBs remain accepted by the interpreter for compatibility with test databases,
 but the BBC compiler no longer emits them.
 
-Submachine ID 1 is Master 128. Keep ID 2 available for a possible future BBC
-B+ profile; do not treat it as implemented until it has a separate runtime and
-compatibility checks.
+Keep the chosen submachine ID aligned between the database and runtime:
+Master 128 requires ID 1; B+ 128K requires ID 2. Both use little-endian
+absolute pointers based at `0x8400`.
 
 Do not change that pointer origin using `-b`; `-b=0x8400` is accepted.
 The current address representation limits the DDB to **31,743 bytes**,
@@ -117,6 +132,8 @@ format does not support.
 - V3 `INDIR` and second-operand `@` indirection retain the upstream encoding.
   The upstream direct/indirect entry-sharing fixes are retained.
 - V3 `XSPLITSCR value` becomes `GFX value 15`. It does not generate assets.
+- The B+ target shares the same DDB and BDG formats; its runtime rejects
+  unsupported MODE 2 split-picture settings.
 - `XMES`, `XMESSAGE`, `XSPLITSCR`, and `INDIR` require `-v3` on BBC.
   Alternatively, `-force-normal-messages` explicitly converts XMES/XMESSAGE
   source text into ordinary DDB messages and can be used for V2+.
