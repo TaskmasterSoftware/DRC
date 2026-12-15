@@ -1,4 +1,4 @@
-"""BBC compiler regression checks. Requires Free Pascal, PHP and Python 3."""
+"""Compiler regression checks. Requires Free Pascal, PHP and Python 3."""
 # Released under the GPL v3, like the compiler.
 from pathlib import Path
 import copy
@@ -255,6 +255,40 @@ DONE''', v3=True)
         self.assertEqual(expand(data, stream[first:]), texts[1] + "\r")
         self.code(data, [120, 0, 0, 120, first & 255, first >> 8, 22])
         self.assertFalse(list(self.path.glob("*.XMB")))
+
+    def test_oric_v3_uses_machine_id_10_and_disk_xmessages(self):
+        self.front('''> _ _
+LET 200 COLS
+LET 201 ROWS
+#ifdef "ORIC_V3"
+LET 202 1
+#endif
+XMES "The Oric message"
+DONE''', v3=True, target="ORIC")
+        data = self.back(target="ORIC")
+        self.assertEqual(data[:3], bytes([3, 0xA0, 95]))
+        self.code(data, [51, 200, 40, 51, 201, 28, 51, 202, 1, 120, 0, 0, 22])
+        stream = (self.path / "GAME.XM").read_bytes()
+        self.assertEqual(expand(data, stream), "The Oric message")
+        self.assertFalse(list(self.path.glob("*.XMB")))
+
+    def test_oric_spanish_v3_uses_machine_id_10(self):
+        self.front("> _ _ DONE", v3=True, target="ORIC")
+        data = self.back(target="ORIC", language="ES")
+        self.assertEqual(data[:3], bytes([3, 0xA1, 95]))
+
+    def test_oric_v2_rejects_disk_xmessages_and_split_screen(self):
+        self.assertIn(
+            "requires -v3",
+            self.front('> _ _ XMES "Not V2"\nDONE', target="ORIC", ok=False),
+        )
+        adventure = self.front(
+            "> _ _ XSPLITSCR 10\nDONE", target="ORIC", v3=True
+        )
+        self.assertIn(
+            "does not support XSPLITSCR",
+            self.back(adventure, target="ORIC", ok=False),
+        )
 
     def test_xmessages_cross_banks_without_chunk_gaps(self):
         rng = random.Random(1)
